@@ -941,18 +941,18 @@
     border-radius:50%;
     pointer-events:none;
     z-index:1;
-    padding:0.75px;
+    padding:1px;
     background:conic-gradient(
       from 315deg,
-      rgba(255, 255, 255, 0.58) 0deg,
-      rgba(255, 255, 255, 0.28) 44deg,
-      rgba(255, 255, 255, 0.06) 94deg,
-      rgba(255, 255, 255, 0.08) 136deg,
-      rgba(255, 255, 255, 0.46) 182deg,
-      rgba(255, 255, 255, 0.22) 224deg,
-      rgba(255, 255, 255, 0.06) 274deg,
-      rgba(255, 255, 255, 0.30) 324deg,
-      rgba(255, 255, 255, 0.58) 360deg
+      rgba(255, 255, 255, 0.78) 0deg,
+      rgba(255, 255, 255, 0.46) 44deg,
+      rgba(255, 255, 255, 0.12) 94deg,
+      rgba(255, 255, 255, 0.16) 136deg,
+      rgba(255, 255, 255, 0.64) 182deg,
+      rgba(255, 255, 255, 0.36) 224deg,
+      rgba(255, 255, 255, 0.12) 274deg,
+      rgba(255, 255, 255, 0.48) 324deg,
+      rgba(255, 255, 255, 0.78) 360deg
     );
     -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite:xor;
@@ -8082,9 +8082,9 @@ var LockScreen = window.LockScreen = {
 
             // Liquid (Strong Bend) vs Crystal (Neutral) optics
             const sampleScale = isStrongLiquid
-              ? (0.93 + 0.08 * r2 - 0.50 * r8)
-              : (0.97 + 0.03 * r2 - 0.14 * r8);
-            const disp = r8 * (isStrongLiquid ? 0.032 : 0.006);
+              ? (0.86 + 0.16 * r2 - 0.62 * r8)
+              : (0.96 + 0.04 * r2 - 0.15 * r8);
+            const disp = r8 * (isStrongLiquid ? 0.036 : 0.005);
 
             const scaleR = (sampleScale + disp) * radCss;
             const scaleG = sampleScale * radCss;
@@ -8096,7 +8096,7 @@ var LockScreen = window.LockScreen = {
 
             // Preserve original photo color temperature (1.08x vibrancy in Liquid mode, 0.97x neutral in Crystal)
             const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-            const sat = isStrongLiquid ? 1.08 : 0.97;
+            const sat = isStrongLiquid ? 1.15 : 0.97;
             sr = lum + (sr - lum) * sat;
             sg = lum + (sg - lum) * sat;
             sb = lum + (sb - lum) * sat;
@@ -8107,14 +8107,14 @@ var LockScreen = window.LockScreen = {
             const tW = topSpec > 0 ? topSpec * Math.sqrt(topSpec) : 0;
             const bW = botSpec > 0 ? botSpec * Math.sqrt(botSpec) : 0;
             const dirW = isStrongLiquid
-              ? (0.16 + 0.72 * tW + 0.54 * bW)
-              : (0.14 + 0.62 * tW + 0.44 * bW);
+              ? (0.20 + 0.78 * tW + 0.60 * bW)
+              : (0.16 + 0.72 * tW + 0.54 * bW);
 
             // Pure neutral-white glass alpha-blend (no hue/orange shift)
-            const baseVeil = (isStrongLiquid ? 0.055 : 0.04) + (ny < 0 ? (-ny) * (isStrongLiquid ? 0.035 : 0.025) * (1 - r * 0.4) : 0);
-            const wallAlpha = r4 * r * (isStrongLiquid ? 0.06 : 0.04) * dirW;
-            const edgeAlpha = r8 * r8 * (isStrongLiquid ? 0.30 : 0.18) * dirW;
-            const whiteAlpha = Math.min(0.48, baseVeil + wallAlpha + edgeAlpha);
+            const baseVeil = (isStrongLiquid ? 0.08 : 0.05) + (ny < 0 ? (-ny) * (isStrongLiquid ? 0.055 : 0.035) * (1 - r * 0.4) : 0);
+            const wallAlpha = r4 * r * (isStrongLiquid ? 0.10 : 0.065) * dirW;
+            const edgeAlpha = r8 * r8 * (isStrongLiquid ? 0.42 : 0.30) * dirW;
+            const whiteAlpha = Math.min(0.68, baseVeil + wallAlpha + edgeAlpha);
             const invAlpha = 1 - whiteAlpha;
 
             sr = sr * invAlpha + 255 * whiteAlpha;
