@@ -774,18 +774,6 @@
   }
   /* AI-cleaned wallpaper: show the photo exactly as-is (no blur, no zoom) */
   .lockscreen.ai-clean .lockscreen-bg{filter:none !important;transform:none !important;inset:0 !important;}
-  .lockscreen.dim-blur .lockscreen-bg{filter:blur(42px) brightness(0.42) saturate(1.12) !important;transform:scale(1.14) !important;}
-  .lockscreen.dim-blur .lockscreen-scrim{background:rgba(0,0,0,0.28);}
-  .lockscreen.dim-blur .lockscreen-key{
-    background:rgba(255,255,255,0.14) !important;
-    backdrop-filter:blur(18px) !important;-webkit-backdrop-filter:blur(18px) !important;
-    box-shadow:none !important;
-  }
-  .lockscreen.dim-blur .lockscreen-key .glass-lens{display:none !important;}
-  .lockscreen.dim-blur .lockscreen-key .glass-rim{
-    padding:0.75px !important;
-    background:conic-gradient(from 315deg, rgba(255,255,255,0.34) 0deg, rgba(255,255,255,0.14) 90deg, rgba(255,255,255,0.26) 180deg, rgba(255,255,255,0.12) 270deg, rgba(255,255,255,0.34) 360deg) !important;
-  }
   .lockscreen-scrim{
     position:absolute;inset:0;
     background:rgba(0,0,0,0.06);
@@ -1662,7 +1650,6 @@
           <select class="num" id="lockBlurIn" style="flex:1;width:auto;text-align:left;font-size:14px;background:#2c2c2e;color:#fff;border-radius:8px;padding:6px 8px;">
             <option value="0">Sharp (0px)</option>
             <option value="75">Frosted Blur (Blurred)</option>
-            <option value="-1">Darkened Blur (iOS Dimmed)</option>
           </select>
         </div>
         <div class="row inrow">
@@ -2962,7 +2949,7 @@ function applyCfg(src){
   if (typeof src.lockEmergencyUrl === "string") CFG.lockEmergencyUrl = src.lockEmergencyUrl.trim() ? normalizeUrl(src.lockEmergencyUrl) : "";
   if (typeof src.lockEmergencyOpenSafari === "boolean") CFG.lockEmergencyOpenSafari = src.lockEmergencyOpenSafari;
   if ([1, 2, 3].includes(Number(src.lockAttemptsToUnlock))) CFG.lockAttemptsToUnlock = Number(src.lockAttemptsToUnlock);
-  if (isFinite(Number(src.lockBlur)) && Number(src.lockBlur) >= -1) CFG.lockBlur = Math.max(-1, Math.min(90, Number(src.lockBlur)));
+  if (isFinite(Number(src.lockBlur)) && Number(src.lockBlur) >= 0) CFG.lockBlur = Math.max(0, Math.min(90, Number(src.lockBlur)));
   if (isFinite(Number(src.lockBlurAmount)) && Number(src.lockBlurAmount) >= 8) CFG.lockBlurAmount = Math.max(8, Math.min(90, Number(src.lockBlurAmount)));
   if (["crystal", "liquid", "backdrop"].includes(src.lockGlassStyle)) CFG.lockGlassStyle = src.lockGlassStyle;
   if (typeof src.pasteShortcutUrl === "string") CFG.pasteShortcutUrl = src.pasteShortcutUrl.trim() ? normalizeUrl(src.pasteShortcutUrl) : "";
@@ -6835,7 +6822,7 @@ function closeSettings(save){
     const lockAttemptsIn = document.getElementById("lockAttemptsIn");
     if (lockAttemptsIn) draft.lockAttemptsToUnlock = Number(lockAttemptsIn.value) || 1;
     const lockBlurIn = document.getElementById("lockBlurIn");
-    if (lockBlurIn) draft.lockBlur = Math.max(-1, Math.min(90, isNaN(Number(lockBlurIn.value)) ? 0 : Number(lockBlurIn.value)));
+    if (lockBlurIn) draft.lockBlur = Math.max(0, Math.min(90, isNaN(Number(lockBlurIn.value)) ? 0 : Number(lockBlurIn.value)));
     const lbaIn = document.getElementById("lockBlurAmountIn");
     if (lbaIn) draft.lockBlurAmount = Math.max(8, Math.min(90, Number(lbaIn.value) || 55));
     const lockGlassStyleIn = document.getElementById("lockGlassStyleIn");
@@ -7576,7 +7563,7 @@ var LockScreen = window.LockScreen = {
       }
       if ([1, 2, 3].includes(Number(d.lockAttemptsToUnlock))) CFG.lockAttemptsToUnlock = Number(d.lockAttemptsToUnlock);
       if (["liquid", "crystal", "backdrop"].includes(d.lockGlassStyle)) CFG.lockGlassStyle = d.lockGlassStyle;
-      if (isFinite(Number(d.lockBlur)) && Number(d.lockBlur) >= -1) CFG.lockBlur = Math.max(-1, Math.min(90, Number(d.lockBlur)));
+      if (isFinite(Number(d.lockBlur)) && Number(d.lockBlur) >= 0) CFG.lockBlur = Math.max(0, Math.min(90, Number(d.lockBlur)));
       if (isFinite(Number(d.lockBlurAmount)) && Number(d.lockBlurAmount) >= 8) CFG.lockBlurAmount = Math.max(8, Math.min(90, Number(d.lockBlurAmount)));
       if (typeof d.lockCancelUrl === "string") CFG.lockCancelUrl = d.lockCancelUrl.trim();
       if (typeof d.lockEmergencyUrl === "string") CFG.lockEmergencyUrl = d.lockEmergencyUrl.trim();
@@ -7744,7 +7731,9 @@ var LockScreen = window.LockScreen = {
       try { if (window.Aura && window.Aura.haptic) window.Aura.haptic("impact", { style: "light" }); } catch (_) {}
     });
     bindModeHold(document.getElementById("lockPrompt"), () => {
-      CFG.lockBlur = -1;
+      const amt = Math.max(8, Math.min(90, Number(CFG.lockBlurAmount) || 55));
+      CFG.lockBlur = amt;
+      this.wallpaperMode = "raw_blur";
       const raw = this.rawWallpaperDataUrl || localStorage.getItem("smartcalc_wallpaper_raw") || this.wallpaperDataUrl;
       if (raw) this.setWallpaper(raw, false);
       try { if (window.Aura && window.Aura.haptic) window.Aura.haptic("impact", { style: "light" }); } catch (_) {}
@@ -8187,24 +8176,19 @@ var LockScreen = window.LockScreen = {
         else if (CFG.lockDigits) this.digits = Number(CFG.lockDigits);
       } catch (_) {}
     }
-    const isDimBlur = Number(CFG.lockBlur) === -1;
-    const isSharp = !isDimBlur && (this.wallpaperMode === "raw_sharp" || this.wallpaperCleaned || CFG.lockBlur === 0);
+    const isSharp = (this.wallpaperMode === "raw_sharp" || this.wallpaperCleaned || CFG.lockBlur === 0);
     const amt = Math.max(8, Math.min(90, Number(CFG.lockBlurAmount) || 55));
-    const rawBlurVal = (CFG.lockBlur !== undefined && CFG.lockBlur !== null) ? Number(CFG.lockBlur) : 0;
-    const blurPx = isDimBlur ? amt : (isSharp ? 0 : (rawBlurVal > 0 ? amt : amt));
+    const blurPx = isSharp ? 0 : amt;
     el.style.setProperty("--lock-blur", blurPx + "px");
-    el.classList.toggle("dim-blur", isDimBlur);
-    el.classList.toggle("ai-clean", !isDimBlur && !!this.wallpaperCleaned);
+    el.classList.remove("dim-blur");
+    el.classList.toggle("ai-clean", !!this.wallpaperCleaned);
     // Paint wallpaper FIRST so we never flash black
     const bg = document.getElementById("lockBg");
     if (this.wallpaperDataUrl && bg) {
       el.classList.add("has-wallpaper");
       bg.style.backgroundImage = `url("${this.wallpaperDataUrl}")`;
       bg.style.opacity = "1";
-      if (isDimBlur) {
-        bg.style.filter = `blur(${blurPx}px) brightness(0.42) saturate(1.12)`;
-        bg.style.transform = "scale(1.14)";
-      } else if (isSharp || blurPx === 0) {
+      if (isSharp || blurPx === 0) {
         bg.style.filter = "none";
         bg.style.transform = "none";
       } else {
@@ -8929,16 +8913,12 @@ var LockScreen = window.LockScreen = {
     } catch (_) {}
     const bg = document.getElementById("lockBg");
     const el = document.getElementById("lockScreen");
-    const isDimBlur = Number(CFG.lockBlur) === -1;
-    const isSharp = !isDimBlur && (this.wallpaperMode === "raw_sharp" || cleaned || CFG.lockBlur === 0);
+    const isSharp = (this.wallpaperMode === "raw_sharp" || cleaned || CFG.lockBlur === 0);
     const amt = Math.max(8, Math.min(90, Number(CFG.lockBlurAmount) || 55));
-    const blurPx = isDimBlur ? amt : (isSharp ? 0 : amt);
+    const blurPx = isSharp ? 0 : amt;
     if (bg) {
       bg.style.backgroundImage = `url("${dataUrl}")`;
-      if (isDimBlur) {
-        bg.style.setProperty("filter", `blur(${blurPx}px) brightness(0.42) saturate(1.12)`, "important");
-        bg.style.setProperty("transform", "scale(1.14)", "important");
-      } else if (isSharp || blurPx === 0) {
+      if (isSharp || blurPx === 0) {
         bg.style.setProperty("filter", "none", "important");
         bg.style.setProperty("transform", "none", "important");
       } else {
@@ -8948,8 +8928,8 @@ var LockScreen = window.LockScreen = {
     }
     if (el) {
       el.classList.add("has-wallpaper");
-      el.classList.toggle("dim-blur", isDimBlur);
-      el.classList.toggle("ai-clean", !isDimBlur && !!cleaned);
+      el.classList.remove("dim-blur");
+      el.classList.toggle("ai-clean", !!cleaned);
       el.style.setProperty("--lock-blur", blurPx + "px");
     }
     this.updateStatusBarColor(dataUrl);
