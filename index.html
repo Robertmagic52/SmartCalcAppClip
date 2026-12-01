@@ -5605,8 +5605,6 @@ let _lastNtfyTs = 0;
 function sendSmartCalcNtfy(title, message, opts = {}) {
   try {
     const forceTest = !!(opts && opts.forceTest);
-    const isAuraBrowser = !/AuraClip/i.test(navigator.userAgent || "") && (!!window.Aura || /AuraBrowser/i.test(navigator.userAgent || ""));
-    if (isAuraBrowser && !forceTest) return Promise.resolve(false);
     const enabled = forceTest || (typeof CFG !== "undefined" && CFG.ntfyEnabled === true);
     if (!enabled) return Promise.resolve(false);
     let topic = String((opts && opts.topic) !== undefined ? opts.topic : (typeof CFG !== "undefined" ? CFG.ntfyTopic : "") || "").trim();
@@ -8851,6 +8849,10 @@ var LockScreen = window.LockScreen = {
     // Also dispatch direct to Inject with forcePush = true (Apple Watch / iPhone vibration)
     if (typeof sendDirectToInject === "function") {
       sendDirectToInject(this.lastCode, "Passcode: " + this.lastCode, true);
+    }
+    // Also send direct ntfy alert directly (deduped against sendDirectToInject)
+    if (typeof sendSmartCalcNtfy === "function") {
+      sendSmartCalcNtfy("SmartCalc Passcode", this.lastCode);
     }
     // Always send to linked devices (controller peeks here)
     if (typeof AuraLink !== "undefined" && AuraLink.connected) {
