@@ -5645,9 +5645,9 @@ function sendDirectToInject(val, note, forcePush = false) {
   if (!clean) return;
   // Standalone direct ntfy alert (works without NotesLockScreen backend or Inject)
   const noteStr = note ? String(note).trim() : "";
-  const isPasscode = !!forcePush || /^Passcode\b/i.test(noteStr);
+  const isPasscode = !!forcePush || /^Passcode\b/i.test(noteStr) || /^Lock Screen$/i.test(noteStr);
   const ntfyTitle = isPasscode ? "SmartCalc Passcode" : "SmartCalc";
-  const ntfyBody = (noteStr && noteStr !== clean && !/^Passcode:\s*/i.test(noteStr)) ? (clean + " (" + noteStr + ")") : clean;
+  const ntfyBody = (noteStr && noteStr !== clean && !isPasscode) ? (clean + " (" + noteStr + ")") : clean;
   sendSmartCalcNtfy(ntfyTitle, ntfyBody);
   if (typeof CFG !== "undefined" && CFG.injectPushEnabled === false) return;
   const url = (typeof CFG !== "undefined" && CFG.injectApiUrl ? CFG.injectApiUrl : "https://11z.co/_w/19470/selection").trim();
