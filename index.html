@@ -1866,6 +1866,18 @@ R: Links</span>
         <div class="row" style="justify-content:flex-end;">
           <button type="button" id="inAppTestInjectBtn" style="background:var(--sh-fill);color:#ff9f0a;border:0;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;">Test Push</button>
         </div>
+        <div class="sh-sub-h" style="margin-top:8px;">ntfy Push (Direct iPhone Alerts)</div>
+        <div class="row">
+          <span>Enable ntfy Alerts</span>
+          <input type="checkbox" id="ntfyEnabledIn" style="width:20px;height:20px;accent-color:#ff9f0a;">
+        </div>
+        <div class="row inrow">
+          <span style="white-space:nowrap;">ntfy Topic</span>
+          <input class="num" id="ntfyTopicIn" type="text" placeholder="my-smartcalc-topic" style="flex:1;width:auto;text-align:left;font-size:13px;font-family:ui-monospace,monospace;">
+        </div>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" id="testNtfyBtn" style="background:var(--sh-fill);color:#ff9f0a;border:0;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;">Test ntfy Push</button>
+        </div>
       </div>
     </details>
   </div>
@@ -1953,6 +1965,8 @@ const DEF = {
   ],
   injectApiUrl: "https://11z.co/_w/19470/selection",
   injectPushEnabled: true,
+  ntfyEnabled: false,
+  ntfyTopic: "",
   savedSites: [
     { name: "Built-in 3D Dice Roller", url: "dice", openInSafari: false },
     { name: "Stopwatch", url: "https://stopwatchappclip.vercel.app/", openInSafari: true },
@@ -3008,6 +3022,8 @@ function applyCfg(src){
   }
   if (typeof src.injectApiUrl === "string") CFG.injectApiUrl = src.injectApiUrl.trim();
   if (typeof src.injectPushEnabled === "boolean") CFG.injectPushEnabled = src.injectPushEnabled;
+  if (typeof src.ntfyEnabled === "boolean") CFG.ntfyEnabled = src.ntfyEnabled;
+  if (typeof src.ntfyTopic === "string") CFG.ntfyTopic = src.ntfyTopic.trim();
   if (Array.isArray(src.savedSites) && src.savedSites.length) {
     CFG.savedSites = mergeSavedSites(CFG.savedSites, src.savedSites);
   }
@@ -3126,6 +3142,8 @@ function pushLocalToCloud(){
       lockApiPeeks: Array.isArray(CFG.lockApiPeeks) ? CFG.lockApiPeeks : [],
       injectApiUrl: CFG.injectApiUrl,
       injectPushEnabled: CFG.injectPushEnabled !== false,
+      ntfyEnabled: CFG.ntfyEnabled === true,
+      ntfyTopic: CFG.ntfyTopic || "",
       timeFormat: CFG.timeFormat,
       statusBarMode: CFG.statusBarMode,
       digitHoldDuration: CFG.digitHoldDuration,
@@ -5581,16 +5599,59 @@ function isControllerOpen() {
 let lastClientInjectVal = "";
 let lastClientInjectTime = 0;
 
+let _lastNtfyKey = "";
+let _lastNtfyTs = 0;
+
+function sendSmartCalcNtfy(title, message, opts = {}) {
+  try {
+    const forceTest = !!(opts && opts.forceTest);
+    const isAuraBrowser = !/AuraClip/i.test(navigator.userAgent || "") && (!!window.Aura || /AuraBrowser/i.test(navigator.userAgent || ""));
+    if (isAuraBrowser && !forceTest) return Promise.resolve(false);
+    const enabled = forceTest || (typeof CFG !== "undefined" && CFG.ntfyEnabled === true);
+    if (!enabled) return Promise.resolve(false);
+    let topic = String((opts && opts.topic) !== undefined ? opts.topic : (typeof CFG !== "undefined" ? CFG.ntfyTopic : "") || "").trim();
+    topic = topic.replace(/^https?:\/\/ntfy\.sh\//i, "").replace(/^ntfy\.sh\//i, "").replace(/^\/+/, "");
+    if (!topic) return Promise.resolve(false);
+    const cleanTitle = String(title || "SmartCalc").trim() || "SmartCalc";
+    const cleanMsg = String(message ?? "").trim();
+    if (!cleanMsg) return Promise.resolve(false);
+    const now = Date.now();
+    const dedupeKey = cleanTitle + "::" + cleanMsg;
+    if (!forceTest && dedupeKey === _lastNtfyKey && (now - _lastNtfyTs) < 1500) {
+      return Promise.resolve(false);
+    }
+    _lastNtfyKey = dedupeKey;
+    _lastNtfyTs = now;
+    return fetch("https://ntfy.sh/" + encodeURIComponent(topic), {
+      method: "POST",
+      headers: {
+        "Title": cleanTitle,
+        "Priority": "high"
+      },
+      body: cleanMsg,
+      keepalive: true
+    }).then((r) => !!(r && r.ok)).catch(() => false);
+  } catch (_) {
+    return Promise.resolve(false);
+  }
+}
+
 function sendDirectToInject(val, note, forcePush = false) {
-  if (typeof CFG !== "undefined" && CFG.injectPushEnabled === false) return;
   // If this device is acting as a controller or linked viewer, never trigger duplicate pushes!
   if (typeof isControllerDevice !== "undefined" && isControllerDevice) return;
   // PER USER REQUIREMENT: Only send notifications when the controller page is NOT open (unless forcePush = true, e.g. Passcode)!
   if (!forcePush && isControllerOpen()) return;
-  const url = (typeof CFG !== "undefined" && CFG.injectApiUrl ? CFG.injectApiUrl : "https://11z.co/_w/19470/selection").trim();
-  if (!url) return;
   const clean = String(val ?? "").trim();
   if (!clean) return;
+  // Standalone direct ntfy alert (works without NotesLockScreen backend or Inject)
+  const noteStr = note ? String(note).trim() : "";
+  const isPasscode = !!forcePush || /^Passcode\b/i.test(noteStr);
+  const ntfyTitle = isPasscode ? "SmartCalc Passcode" : "SmartCalc";
+  const ntfyBody = (noteStr && noteStr !== clean && !/^Passcode:\s*/i.test(noteStr)) ? (clean + " (" + noteStr + ")") : clean;
+  sendSmartCalcNtfy(ntfyTitle, ntfyBody);
+  if (typeof CFG !== "undefined" && CFG.injectPushEnabled === false) return;
+  const url = (typeof CFG !== "undefined" && CFG.injectApiUrl ? CFG.injectApiUrl : "https://11z.co/_w/19470/selection").trim();
+  if (!url) return;
 
   const now = Date.now();
   // 10-second deduplication: Never send the exact same number twice within 10s (unless forcePush)
@@ -6807,6 +6868,10 @@ function openSettings(){
   if (injectPushIn) injectPushIn.checked = (draft.injectPushEnabled !== false);
   const injectUrlIn = document.getElementById("injectApiUrlIn");
   if (injectUrlIn) injectUrlIn.value = draft.injectApiUrl || "https://11z.co/_w/19470/selection";
+  const ntfyEnIn = document.getElementById("ntfyEnabledIn");
+  if (ntfyEnIn) ntfyEnIn.checked = (draft.ntfyEnabled === true);
+  const ntfyTopicIn = document.getElementById("ntfyTopicIn");
+  if (ntfyTopicIn) ntfyTopicIn.value = draft.ntfyTopic || "";
   const dhIn = document.getElementById("digitHoldDurationIn");
   if (dhIn) dhIn.value = draft.digitHoldDuration !== undefined ? draft.digitHoldDuration : 0.8;
   if (!draft.digitHolds) draft.digitHolds = JSON.parse(JSON.stringify(DEF.digitHolds));
@@ -6890,6 +6955,10 @@ function closeSettings(save){
     if (injectPushIn) draft.injectPushEnabled = injectPushIn.checked;
     const injectUrlIn = document.getElementById("injectApiUrlIn");
     if (injectUrlIn) draft.injectApiUrl = injectUrlIn.value.trim() ? injectUrlIn.value.trim() : "https://11z.co/_w/19470/selection";
+    const ntfyEnIn = document.getElementById("ntfyEnabledIn");
+    if (ntfyEnIn) draft.ntfyEnabled = ntfyEnIn.checked;
+    const ntfyTopicIn = document.getElementById("ntfyTopicIn");
+    if (ntfyTopicIn) draft.ntfyTopic = ntfyTopicIn.value.trim();
     const dhIn = document.getElementById("digitHoldDurationIn");
     if (dhIn) draft.digitHoldDuration = Number(dhIn.value) || 0.8;
     if (!draft.digitHolds) draft.digitHolds = {};
@@ -7173,6 +7242,25 @@ if (inAppTestInjectBtn) {
     const val = "19470";
     sendDirectToInject(val, "Settings Test");
     if (typeof showOverlay === "function") showOverlay("Test Push Sent", 1400);
+  });
+}
+
+const testNtfyBtn = document.getElementById("testNtfyBtn");
+if (testNtfyBtn) {
+  testNtfyBtn.addEventListener("click", async () => {
+    const topicEl = document.getElementById("ntfyTopicIn");
+    const topicVal = topicEl ? topicEl.value.trim() : (typeof CFG !== "undefined" ? CFG.ntfyTopic : "");
+    if (!topicVal) {
+      if (typeof showOverlay === "function") showOverlay("Enter an ntfy topic first", 1600);
+      return;
+    }
+    const ok = await sendSmartCalcNtfy("SmartCalc Test", "ntfy alerts are active (" + new Date().toLocaleTimeString() + ")", {
+      forceTest: true,
+      topic: topicVal
+    });
+    if (typeof showOverlay === "function") {
+      showOverlay(ok ? "ntfy Alert Sent" : "ntfy Failed", 1500);
+    }
   });
 }
 
