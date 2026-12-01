@@ -350,20 +350,30 @@
   .key{
     width:var(--keysize,80px);height:var(--keysize,80px);
     border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;
-    font-size:calc(var(--keysize,80px) * 0.42);font-weight:400;color:var(--fg);background:var(--digit);
+    font-size:calc(var(--keysize,80px) * 0.42);font-weight:400;color:var(--fg);
+    background-color:var(--digit);
+    background-image:linear-gradient(160deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.01) 46%, rgba(255,255,255,0.06) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -0.5px 0 rgba(255,255,255,0.08), inset 0 0 0 0.5px rgba(255,255,255,0.12);
     padding:0;font-family:inherit;position:relative;
     user-select:none;-webkit-user-select:none;
     -webkit-tap-highlight-color:transparent;
-    transition:filter .10s ease;
+    transform:scale(1) translateZ(0);
+    transition:transform .32s cubic-bezier(.22,1.32,.36,1), filter .22s ease, box-shadow .22s ease;
+    will-change:transform;
   }
   .key.fn{
-    background:var(--fn);color:var(--fg);font-weight:500;
+    background-color:var(--fn);color:var(--fg);font-weight:500;
   }
   .key.op{
-    background:var(--op);color:var(--fg);font-size:calc(var(--keysize,80px) * 0.385);
+    background-color:var(--op);color:var(--fg);font-size:calc(var(--keysize,80px) * 0.385);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -0.5px 0 rgba(255,255,255,0.10), inset 0 0 0 0.5px rgba(255,255,255,0.14);
   }
   .key.pressed{
-    filter: brightness(1.35);
+    transform:scale(1.10) translateZ(0);
+    filter:brightness(1.42);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.44), inset 0 0 0 1px rgba(255,255,255,0.28), 0 4px 18px rgba(0,0,0,0.32);
+    transition:transform .06s cubic-bezier(.2,.9,.3,1), filter .05s ease-out;
+    z-index:5;
   }
   .key svg{width:.9em;height:.9em;}
   .key[data-k="back"]{font-size:calc(var(--keysize,80px) * 0.50);font-weight:500;}
@@ -8110,9 +8120,9 @@ var LockScreen = window.LockScreen = {
 
             // Liquid (Strong Bend) vs Crystal (Neutral) optics
             const sampleScale = isStrongLiquid
-              ? (0.80 + 0.22 * r2 - 0.78 * r8)
-              : (0.95 + 0.05 * r2 - 0.18 * r8);
-            const disp = r8 * (isStrongLiquid ? 0.048 : 0.006);
+              ? (0.68 + 0.34 * r2 - 0.72 * r8)
+              : (0.90 + 0.10 * r2 - 0.18 * r8);
+            const disp = (0.012 * r2 + 0.044 * r8) * (isStrongLiquid ? 1 : 0.15);
 
             const scaleR = (sampleScale + disp) * radCss;
             const scaleG = sampleScale * radCss;
