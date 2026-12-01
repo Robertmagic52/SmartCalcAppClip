@@ -773,8 +773,8 @@
     transform:scale(1.18) !important;
   }
   /* AI-cleaned wallpaper: show the photo crisp with a subtle darker filter */
-  .lockscreen.ai-clean .lockscreen-bg{filter:brightness(0.92) !important;transform:none !important;inset:0 !important;}
-  .lockscreen.ai-clean .lockscreen-scrim{background:rgba(0,0,0,0.10);}
+  .lockscreen.ai-clean .lockscreen-bg{filter:brightness(0.86) !important;transform:none !important;inset:0 !important;}
+  .lockscreen.ai-clean .lockscreen-scrim{background:rgba(0,0,0,0.20);}
   .lockscreen-scrim{
     position:absolute;inset:0;
     background:rgba(0,0,0,0.06);
@@ -833,7 +833,7 @@
   }
   .lockscreen-subprompt{
     display:block !important;
-    font-size:14.5px;
+    font-size:15.5px;
     font-weight:400;
     letter-spacing:-0.1px;
     color:rgba(255,255,255,0.92);
@@ -8099,9 +8099,9 @@ var LockScreen = window.LockScreen = {
 
             // Liquid (Strong Bend) vs Crystal (Neutral) optics
             const sampleScale = isStrongLiquid
-              ? (0.86 + 0.16 * r2 - 0.62 * r8)
-              : (0.96 + 0.04 * r2 - 0.15 * r8);
-            const disp = r8 * (isStrongLiquid ? 0.036 : 0.005);
+              ? (0.80 + 0.22 * r2 - 0.78 * r8)
+              : (0.95 + 0.05 * r2 - 0.18 * r8);
+            const disp = r8 * (isStrongLiquid ? 0.048 : 0.006);
 
             const scaleR = (sampleScale + disp) * radCss;
             const scaleG = sampleScale * radCss;
