@@ -772,8 +772,9 @@
     filter:blur(var(--lock-blur, 75px)) brightness(0.90) saturate(1.15) !important;
     transform:scale(1.18) !important;
   }
-  /* AI-cleaned wallpaper: show the photo exactly as-is (no blur, no zoom) */
-  .lockscreen.ai-clean .lockscreen-bg{filter:none !important;transform:none !important;inset:0 !important;}
+  /* AI-cleaned wallpaper: show the photo crisp with a subtle darker filter */
+  .lockscreen.ai-clean .lockscreen-bg{filter:brightness(0.92) !important;transform:none !important;inset:0 !important;}
+  .lockscreen.ai-clean .lockscreen-scrim{background:rgba(0,0,0,0.10);}
   .lockscreen-scrim{
     position:absolute;inset:0;
     background:rgba(0,0,0,0.06);
@@ -8112,7 +8113,7 @@ var LockScreen = window.LockScreen = {
 
             // Preserve original photo color temperature (1.08x vibrancy in Liquid mode, 0.97x neutral in Crystal)
             const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-            const sat = isStrongLiquid ? 1.15 : 0.97;
+            const sat = isStrongLiquid ? 1.06 : 0.96;
             sr = lum + (sr - lum) * sat;
             sg = lum + (sg - lum) * sat;
             sb = lum + (sb - lum) * sat;
@@ -8127,10 +8128,10 @@ var LockScreen = window.LockScreen = {
               : (0.16 + 0.72 * tW + 0.54 * bW);
 
             // Pure neutral-white glass alpha-blend (no hue/orange shift)
-            const baseVeil = (isStrongLiquid ? 0.08 : 0.05) + (ny < 0 ? (-ny) * (isStrongLiquid ? 0.055 : 0.035) * (1 - r * 0.4) : 0);
+            const baseVeil = (isStrongLiquid ? 0.135 : 0.09) + (ny < 0 ? (-ny) * (isStrongLiquid ? 0.055 : 0.035) * (1 - r * 0.4) : 0);
             const wallAlpha = r4 * r * (isStrongLiquid ? 0.10 : 0.065) * dirW;
             const edgeAlpha = r8 * r8 * (isStrongLiquid ? 0.42 : 0.30) * dirW;
-            const whiteAlpha = Math.min(0.68, baseVeil + wallAlpha + edgeAlpha);
+            const whiteAlpha = Math.min(0.72, baseVeil + wallAlpha + edgeAlpha);
             const invAlpha = 1 - whiteAlpha;
 
             sr = sr * invAlpha + 255 * whiteAlpha;
