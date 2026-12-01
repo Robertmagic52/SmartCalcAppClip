@@ -9396,6 +9396,25 @@ window.addEventListener("focus", () => LockScreen.syncNotesLockConfig());
   setTimeout(startWatcher, 600);
 })();
 
+(function initAuraSystemGesturesDefer() {
+  function applyDefer() {
+    try {
+      if (typeof isControllerDevice !== "undefined" && isControllerDevice) return;
+      if (window.AuraKit && AuraKit.systemGestures && typeof AuraKit.systemGestures.defer === "function") {
+        Promise.resolve(AuraKit.systemGestures.defer("all")).catch(() => {});
+      } else if (window.Aura && window.Aura.systemGestures && typeof window.Aura.systemGestures.defer === "function") {
+        Promise.resolve(window.Aura.systemGestures.defer("all")).catch(() => {});
+      }
+    } catch (_) {}
+  }
+  applyDefer();
+  window.addEventListener("pageshow", applyDefer);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") applyDefer();
+  });
+  setTimeout(applyDefer, 600);
+})();
+
 BleBridge.init();
 if (typeof AuraLink !== "undefined") {
   AuraLink.init();
