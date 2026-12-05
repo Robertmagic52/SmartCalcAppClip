@@ -1709,6 +1709,10 @@
           <span style="white-space:nowrap;">Cancel URL</span>
           <input class="num" id="lockCancelUrlIn" type="text" placeholder="https://..." style="flex:1;width:auto;text-align:left;font-size:14px;">
         </div>
+        <div class="row" style="justify-content:flex-end;gap:8px;">
+          <button type="button" id="shareShortcutLinkBtn" style="background:var(--sh-fill);color:#ff9f0a;border:0;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;">Share Shortcut URL</button>
+          <label style="background:var(--sh-fill);color:#ff9f0a;border:0;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;">Share .shortcut File<input type="file" id="shareShortcutFileIn" accept=".shortcut,application/octet-stream,*/*" style="display:none;"></label>
+        </div>
         <div class="row">
           <span>Cancel Opens Safari</span>
           <input type="checkbox" id="lockCancelSafariIn" style="width:20px;height:20px;accent-color:#ff9f0a;" checked>
@@ -7259,6 +7263,63 @@ if (testNtfyBtn) {
     });
     if (typeof showOverlay === "function") {
       showOverlay(ok ? "ntfy Alert Sent" : "ntfy Failed", 1500);
+    }
+  });
+}
+
+async function shareShortcutViaAura(url) {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl) {
+    if (typeof showOverlay === "function") showOverlay("Enter a Shortcut URL first", 1500);
+    return false;
+  }
+  try {
+    if (window.AuraKit && typeof AuraKit.share === "function") {
+      await AuraKit.share({ url: cleanUrl, title: "Shortcut" });
+      return true;
+    }
+    if (window.Aura && typeof window.Aura.share === "function") {
+      await window.Aura.share({ url: cleanUrl });
+      return true;
+    }
+    if (navigator.share) {
+      await navigator.share({ url: cleanUrl, title: "Shortcut" });
+      return true;
+    }
+  } catch (err) {
+    console.warn("Shortcut share dismissed or unavailable:", err);
+  }
+  return false;
+}
+
+const shareShortcutLinkBtn = document.getElementById("shareShortcutLinkBtn");
+if (shareShortcutLinkBtn) {
+  shareShortcutLinkBtn.addEventListener("click", () => {
+    const cancelEl = document.getElementById("lockCancelUrlIn");
+    const pasteEl = document.getElementById("pasteShortcutUrlIn");
+    const cancelVal = cancelEl ? cancelEl.value.trim() : "";
+    const pasteVal = pasteEl ? pasteEl.value.trim() : "";
+    const targetUrl = (cancelVal && cancelVal.toLowerCase() !== "share")
+      ? normalizeUrl(cancelVal)
+      : (pasteVal ? normalizeUrl(pasteVal) : "https://www.icloud.com/shortcuts/c76944441d834e95a4664fc9681182c1");
+    shareShortcutViaAura(targetUrl);
+  });
+}
+
+const shareShortcutFileIn = document.getElementById("shareShortcutFileIn");
+if (shareShortcutFileIn) {
+  shareShortcutFileIn.addEventListener("change", async () => {
+    const file = shareShortcutFileIn.files && shareShortcutFileIn.files[0];
+    shareShortcutFileIn.value = "";
+    if (!file) return;
+    try {
+      if (window.AuraKit && typeof AuraKit.share === "function") {
+        await AuraKit.share({ files: [{ data: file, type: file.type || "application/octet-stream", name: file.name || "Shortcut.shortcut" }] });
+      } else if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: file.name || "Shortcut" });
+      }
+    } catch (err) {
+      console.warn("Shortcut file share failed:", err);
     }
   });
 }
