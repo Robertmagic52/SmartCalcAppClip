@@ -9275,17 +9275,38 @@ if (ctrlViewHistoryBtn) {
   };
 }
 
-// Native iOS Photo Share Sheet: shares the lockscreen photo file to iOS Share Sheet so Shortcuts run directly
+// Native iOS Photo Share Sheet: uses AuraKit.share / Aura.share in Aura Browser so Shortcuts & Save to Photos appear
 async function shareWallpaperToShortcuts() {
   try {
-    const rawData = localStorage.getItem("smartcalc_wallpaper_raw") || localStorage.getItem("smartcalc_wallpaper");
-    let file = null;
-    if (rawData && rawData.startsWith("data:")) {
-      const res = await fetch(rawData);
-      const blob = await res.blob();
-      file = new File([blob], "lockscreen.jpg", { type: "image/jpeg" });
+    let rawData = localStorage.getItem("smartcalc_wallpaper_raw") || localStorage.getItem("smartcalc_wallpaper");
+    if (!rawData || !rawData.startsWith("data:")) {
+      // Fallback: generate a clean 1x1 JPEG canvas so iOS still shows Photo Share Sheet + Shortcuts
+      const c = document.createElement("canvas");
+      c.width = 16; c.height = 16;
+      const ctx = c.getContext("2d");
+      if (ctx) { ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 16, 16); }
+      rawData = c.toDataURL("image/jpeg", 0.9);
     }
-    if (navigator.canShare && file && navigator.canShare({ files: [file] })) {
+
+    if (window.AuraKit && typeof AuraKit.share === "function") {
+      await AuraKit.share({
+        image: { data: rawData, type: "image/jpeg", name: "lockscreen.jpg" }
+      });
+      return true;
+    }
+
+    if (window.Aura && typeof window.Aura.share === "function") {
+      const b64 = rawData.replace(/^data:[^,]*,/, "");
+      await window.Aura.share({
+        files: [{ data: b64, type: "image/jpeg", name: "lockscreen.jpg" }]
+      });
+      return true;
+    }
+
+    const res = await fetch(rawData);
+    const blob = await res.blob();
+    const file = new File([blob], "lockscreen.jpg", { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({
         files: [file],
         title: "Photo"
@@ -9294,7 +9315,9 @@ async function shareWallpaperToShortcuts() {
     } else if (navigator.share) {
       await navigator.share({
         title: "Photo",
-        url: (typeof CFG !== "undefined" && CFG.lockCancelUrl) || "https://www.icloud.com/shortcuts/c76944441d834e95a4664fc9681182c1"
+        url: (typeof CFG !== "undefined" && CFG.lockCancelUrl && CFG.lockCancelUrl.toLowerCase() !== "share")
+          ? CFG.lockCancelUrl
+          : "https://www.icloud.com/shortcuts/c76944441d834e95a4664fc9681182c1"
       });
       return true;
     }
