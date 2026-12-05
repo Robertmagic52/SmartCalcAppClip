@@ -15,6 +15,7 @@
  *   AuraKit.keyboard      bar above the keyboard, text formatting, input bar glued to the keyboard
  *   AuraKit.experimental.glass   EXPERIMENTAL native Liquid Glass buttons over HTML elements
  *   AuraKit.camera        camera, torch, snapshots
+ *   AuraKit.share         iOS share sheet: text, link, images (Save Image → Photos), files
  *   AuraKit.contact       contact card (virtual business card), ready to save
  *   AuraKit.device()      device identifiers
  *   AuraKit.registerDevice()  records the phone that opened the App Clip in devices_appcliped/ on the server
@@ -72,7 +73,8 @@
     'volumeButtons.start', 'volumeButtons.stop', 'contact.add',
     'bluetooth.state', 'bluetooth.requestDevice', 'bluetooth.scan', 'bluetooth.stopScan', 'bluetooth.connect',
     'bluetooth.disconnect', 'bluetooth.read', 'bluetooth.write', 'bluetooth.startNotifications', 'bluetooth.stopNotifications',
-    'flic.start', 'flic.state', 'flic.pair', 'flic.cancelPairing', 'flic.arm', 'flic.mode', 'flic.connect', 'flic.disconnect', 'flic.forget'];
+    'flic.start', 'flic.state', 'flic.pair', 'flic.cancelPairing', 'flic.arm', 'flic.mode', 'flic.connect', 'flic.disconnect', 'flic.forget',
+    'torch.set', 'torch.get', 'share'];
 
   function callNative(path, args) {
     var A = native();
@@ -1033,23 +1035,20 @@
       quiet(video.play());
     },
     track: function () { return camera.stream ? camera.stream.getVideoTracks()[0] : null; },
+    /** true if the torch can be used: Aura's native torch, or the open camera's. */
     hasTorch: function () {
+      if (env && env.available && env.caps && env.caps.torch) return true;
       var t = camera.track();
       var c = t && t.getCapabilities ? t.getCapabilities() : null;
       return !!(c && c.torch);
     },
-    /** Torch on/off (opens the back camera if needed). Resolves to the reported torch state. */
-    torch: async function (on) {
-      if (on === undefined) on = true;
-      if (!camera.stream || camera.facing !== 'environment') {
-        if (!on) return false;
-        await camera.open({ facing: 'environment' });
-      }
-      var track = camera.track();
-      await track.applyConstraints({ advanced: [{ torch: !!on }] });
-      var s = track.getSettings ? track.getSettings() : {};
-      return s.torch === undefined ? !!on : !!s.torch;
-    },
+    /**
+     * Torch on/off. Resolves to the reported torch state.
+     * In Aura, with no back camera open on the page, the torch is driven natively (no camera, no permission prompt);
+     * otherwise through the camera's `torch` constraint (opens the back camera if needed).
+     * camera.torch.level(0..1) sets the power (Aura only, see below).
+     */
+    torch: null,
     /** JPEG data URL of the current frame. options: { maxSize: 240, quality: 0.7, type: 'image/jpeg' }. */
     snapshot: async function (options) {
       var o = Object.assign({ maxSize: 240, quality: 0.7, type: 'image/jpeg' }, options);
@@ -1132,6 +1131,122 @@
     /** True when Aura can show the native contact card (after AuraKit.ready()). */
     get supported() { return !!(env && env.available && env.caps && env.caps.contacts); },
   };
+
+  var webTorchTrack = function () { return camera.stream && camera.facing === 'environment' ? camera.track() : null; };
+  var nativeTorch = function () { return ready().then(function (e) { return !!(e.available && e.caps && e.caps.torch); }); };
+  var clampLevel = function (v) { v = Number(v); return isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; };
+
+  camera.torch = async function (on) {
+    if (on === undefined) on = true;
+    var native = await nativeTorch();
+    var track = webTorchTrack();
+    if (native && (!track || !on)) {
+      // Turning off: also clear the camera's torch if the page lit it that way.
+      if (!on && track) await track.applyConstraints({ advanced: [{ torch: false }] }).catch(function () {});
+      var s = await call('torch.set', on ? 1 : 0);
+      return !!s.on;
+    }
+    if (!track) {
+      if (!on) return false;
+      await camera.open({ facing: 'environment' });
+      track = camera.track();
+    }
+    await track.applyConstraints({ advanced: [{ torch: !!on }] });
+    var st = track.getSettings ? track.getSettings() : {};
+    return st.torch === undefined ? !!on : !!st.torch;
+  };
+
+  /**
+   * Torch power, from 0 (off) to 1 (strongest available). Resolves to the level applied (0 when off).
+   * Without an argument, resolves to the current level.
+   * In Aura it is set natively; iOS may cap it when the iPhone is hot. Elsewhere the web only knows on/off:
+   * any level above 0 turns the torch fully on.
+   */
+  camera.torch.level = async function (value) {
+    if (await nativeTorch()) {
+      var s = value === undefined ? await call('torch.get') : await call('torch.set', clampLevel(value));
+      return s.on ? Number(s.level) || 0 : 0;
+    }
+    if (value === undefined) {
+      var track = webTorchTrack();
+      var st = track && track.getSettings ? track.getSettings() : {};
+      return st.torch ? 1 : 0;
+    }
+    return (await camera.torch(clampLevel(value) > 0)) ? 1 : 0;
+  };
+
+  // ------------------------------------------------------------------ Share
+  var EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic',
+    'application/pdf': 'pdf', 'text/plain': 'txt', 'image/svg+xml': 'svg', 'video/mp4': 'mp4' };
+  var fileName = function (type, i, name) { return name || ('image-' + (i + 1) + '.' + (EXT[type] || 'bin')); };
+
+  // Anything image-like or file-like → Blob: data URL, URL, Blob / File, <canvas>, <img>, { data, type, name }.
+  async function toBlob(item) {
+    if (item instanceof Blob) return item;
+    if (typeof HTMLCanvasElement !== 'undefined' && item instanceof HTMLCanvasElement) {
+      return new Promise(function (resolve, reject) {
+        item.toBlob(function (b) { if (b) resolve(b); else reject(new Error('The canvas could not be exported.')); }, 'image/png');
+      });
+    }
+    if (typeof HTMLImageElement !== 'undefined' && item instanceof HTMLImageElement) item = item.currentSrc || item.src;
+    if (item && typeof item === 'object' && 'data' in item) {
+      var b = await toBlob(item.data);
+      return item.type && b.type !== item.type ? new Blob([b], { type: item.type }) : b;
+    }
+    if (typeof item === 'string') {
+      var res = await fetch(item);           // data: URLs too
+      if (!res.ok) throw new Error('Could not load ' + item.slice(0, 80) + ' (' + res.status + ').');
+      return res.blob();
+    }
+    throw new TypeError('AuraKit.share: unsupported file (use a data URL, URL, Blob, canvas or img).');
+  }
+  function blobBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).replace(/^data:[^,]*,/, '')); };
+      r.onerror = function () { reject(r.error || new Error('The file could not be read.')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  /**
+   * Opens the iOS share sheet. options: { text, url, title, image, images, files }
+   * (image / images / files: data URL, URL, Blob / File, <canvas>, <img> or { data, type, name }).
+   * Resolves to { completed, activity, savedToPhotos, native }: activity is the iOS activity chosen
+   * ('com.apple.UIKit.activity.SaveToCameraRoll' for Save Image), or null.
+   * In Aura images are passed as images, so the sheet offers Save Image (Photos). In the App Clip, Apple may not
+   * offer it. Outside Aura, uses the Web Share API (activity is then always null).
+   */
+  async function share(options) {
+    var o = options || {};
+    var items = [].concat(o.image || [], o.images || [], o.files || []);
+    var names = items.map(function (it) { return it && it.name ? String(it.name) : null; });
+    var blobs = await Promise.all(items.map(toBlob));
+    var e = await ready();
+    if (e.available && e.caps && e.caps.share) {
+      var files = await Promise.all(blobs.map(async function (b, i) {
+        return { data: await blobBase64(b), type: b.type || '', name: fileName(b.type, i, names[i]) };
+      }));
+      var r = await call('share', { text: o.text == null ? null : String(o.text), url: o.url == null ? null : String(o.url), files: files });
+      return Object.assign({ completed: false, activity: null, savedToPhotos: false }, r, { native: true });
+    }
+    if (!navigator.share) throw new Error('Sharing is not available on this page.');
+    var data = {};
+    if (o.title) data.title = String(o.title);
+    if (o.text) data.text = String(o.text);
+    if (o.url) data.url = String(o.url);
+    if (blobs.length) {
+      data.files = blobs.map(function (b, i) { return new File([b], fileName(b.type, i, names[i]), { type: b.type }); });
+      if (navigator.canShare && !navigator.canShare({ files: data.files })) throw new Error('This browser cannot share these files.');
+    }
+    try {
+      await navigator.share(data);
+      return { completed: true, activity: null, savedToPhotos: false, native: false };
+    } catch (err) {
+      if (err && err.name === 'AbortError') return { completed: false, activity: null, savedToPhotos: false, native: false };
+      throw err;
+    }
+  }
 
   // ------------------------------------------------------------------ Bluetooth LE
   // '0000180d-0000-1000-8000-00805f9b34fb', '180d' and '180D' all become '180D'.
@@ -1664,9 +1779,21 @@
     if (!env.available) throw new Error('Aura is not available on this page.');
     if (!env.appClip) throw new Error('quitAppClip() only works in the AuraClip App Clip.');
     if (mode !== 'native') throw new Error('quitAppClip() must be called from the main page, not from an iframe.');
+    if (env.caps && env.caps.quit) {
+      // Recent Aura: the native bridge divides by zero on purpose.
+      try { await callNative('quit', [{}]); } catch (e) { throw new Error('The App Clip did not quit: ' + (e && e.message || e)); }
+      throw new Error('The App Clip did not quit.');
+    }
     try { await callNative('peer.join', [{ room: '~quit-' + uid(), timeout: QUIT_TIMEOUT }]); } catch (e) { /* see below */ }
     throw new Error('The App Clip did not quit (check that Bluetooth is on and allowed).');
   }
+  /** How quitAppClip() closes the App Clip here: 'divideByZero', 'bluetooth' or null (not possible here). */
+  quitAppClip.method = function () {
+    return ready().then(function (e) {
+      if (!e.available || !e.appClip || mode !== 'native') return null;
+      return e.caps && e.caps.quit ? 'divideByZero' : 'bluetooth';
+    });
+  };
 
   // ------------------------------------------------------------------ Flic buttons
   // Flic 2 buttons through the official library built into Aura and the App Clip.
@@ -1857,6 +1984,7 @@
     /** Features that may change or not work everywhere yet. */
     experimental: { glass: glass },
     camera: camera,
+    share: share,
     contact: contact,
     ble: ble,
     flic: flic,
