@@ -4830,8 +4830,8 @@ for (const [k, label, kind] of KEYS){
 }
 if (typeof updateOperatorIcons === "function") updateOperatorIcons();
 
-const LOCK_EXEMPT = new Set(["eq", "clear"]);
-const FROZEN_EXEMPT = new Set(["eq", "clear"]);
+const LOCK_EXEMPT = new Set([]);
+const FROZEN_EXEMPT = new Set(["eq"]);
 const OP_KEYS = new Set(["add", "sub", "mul", "div"]);
 let lastAcTap = 0;
 
@@ -4857,7 +4857,9 @@ function activate(k){
   }
   if (inputFrozen()){
     if (!FROZEN_EXEMPT.has(k)) return;
-  } else if (S.locked && !LOCK_EXEMPT.has(k)){
+  } else if (S.locked){
+    // While locked and digits are still being typed in: AC and = are completely disabled
+    if (k === "clear" || k === "eq") return;
     const isOp = OP_KEYS.has(k);
     if (!isOp && (Date.now() - S.lockedAt) < 320) return;
     const last = S.els[S.els.length - 1];
@@ -4934,9 +4936,8 @@ keypad.addEventListener("pointerdown", e => {
   b.classList.add("pressed");
   const k = b.dataset.k;
   if (k === "clear"){
-    if (S.locked){
-      // While locked, tapping AC must NEVER disarm or clear the force!
-      buzz();
+    if (S.locked || inputFrozen()){
+      // While locked or waiting for final =, AC is completely non-functional
       return;
     }
     // Hold AC (0.5s) opens wallpaper paste/photo prompt AND launches editable Shortcut URL in Safari
