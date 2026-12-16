@@ -2257,6 +2257,8 @@ function isStealthSpectatorDevice(){
 const AuraLink = {
   peer: null,
   conn: null,
+  btLink: null,
+  btConnected: false,
   connected: false,
   roomCode: null,
   isHost: false,
@@ -2299,6 +2301,66 @@ const AuraLink = {
       this.roomCode = code;
       try { localStorage.setItem("aura.link.room", code); } catch(_) {}
       this.join(code);
+    }
+    this.initAuraBtLink();
+  },
+
+  initAuraBtLink() {
+    if (this.btLink || typeof window === "undefined" || !window.AuraKit || typeof AuraKit.link !== "function") return;
+    try {
+      const link = AuraKit.link({
+        role: isControllerDevice ? "host" : "auto",
+        urlParams: true,
+        rememberRoom: false
+      });
+      this.btLink = link;
+
+      link.on("connect", () => {
+        this.btConnected = true;
+        this.connected = true;
+        this.lastSeen = Date.now();
+        if (isControllerDevice) {
+          isAuraLinkControllerOnline = true;
+        }
+        if (typeof updateBtUI === "function") updateBtUI();
+        if (typeof updateCtrlHudUI === "function") updateCtrlHudUI();
+        if (typeof updateClipLinkIndicator === "function") updateClipLinkIndicator();
+      });
+
+      link.on("disconnect", () => {
+        this.btConnected = !!(link && link.connected);
+        this.connected = this.btConnected || !!(this.conn && this.conn.open);
+        if (!this.connected) {
+          this.spectatorLocked = false;
+          this.spectatorHint = "";
+        }
+        if (typeof updateBtUI === "function") updateBtUI();
+        if (typeof updateCtrlHudUI === "function") updateCtrlHudUI();
+        if (typeof updateClipLinkIndicator === "function") updateClipLinkIndicator();
+      });
+
+      link.onSync(() => {
+        this.btConnected = true;
+        this.connected = true;
+        this.lastSeen = Date.now();
+        this.sendDisplay();
+        if (isControllerDevice && typeof CFG !== "undefined") {
+          this.send({ t: "set", mode: CFG.mode, fixed: CFG.fixed, offset: CFG.offset });
+        }
+      });
+
+      link.onMessage("smartcalc", (payload) => {
+        if (payload && typeof payload === "object") this.handleData(payload);
+      });
+
+      link.onMessage("*", (type, payload) => {
+        if (type === "smartcalc") return;
+        if (payload && typeof payload === "object" && payload.t) {
+          this.handleData(payload);
+        }
+      });
+    } catch (e) {
+      console.warn("AuraKit.link init skipped:", e);
     }
   },
 
@@ -2517,6 +2579,12 @@ const AuraLink = {
   },
 
   ping() {
+    if (this.btLink && this.btLink.connected) {
+      this.btConnected = true;
+      this.connected = true;
+      this.lastSeen = Date.now();
+      return;
+    }
     if (this.connected && this.lastSeen && (Date.now() - this.lastSeen > 18000)) {
       console.warn("AuraLink heartbeat timeout; reconnecting...");
       this.connected = false;
@@ -2535,6 +2603,10 @@ const AuraLink = {
   },
 
   send(data) {
+    if (this.btLink && this.btLink.connected) {
+      try { this.btLink.send("smartcalc", data).catch(() => {}); } catch(_) {}
+      return;
+    }
     if (this.conn && this.conn.open) {
       try { this.conn.send(data); } catch(_) {}
     }
