@@ -2369,7 +2369,7 @@ const AuraLink = {
         if (typeof updateClipLinkIndicator === "function") updateClipLinkIndicator();
         this.sendDisplay();
         if (isControllerDevice && typeof CFG !== "undefined") {
-          this.send({ t: "set", mode: CFG.mode, fixed: CFG.fixed, offset: CFG.offset });
+          this.send({ t: "set", mode: CFG.mode, fixed: CFG.fixed, offset: CFG.offset, ntfyEnabled: CFG.ntfyEnabled === true, ntfyTopic: CFG.ntfyTopic || "" });
         }
       });
 
@@ -2692,6 +2692,8 @@ const AuraLink = {
       if (m.statusBarMode === "opaque" || m.statusBarMode === "transparent") { CFG.statusBarMode = m.statusBarMode; applyStatusBarModeUI(); updated = true; }
       if (typeof m.digitHoldDuration === "number") { CFG.digitHoldDuration = m.digitHoldDuration; updated = true; }
       if (m.digitHolds && typeof m.digitHolds === "object") { CFG.digitHolds = m.digitHolds; updated = true; }
+      if (typeof m.ntfyEnabled === "boolean") { CFG.ntfyEnabled = m.ntfyEnabled; updated = true; }
+      if (typeof m.ntfyTopic === "string") { CFG.ntfyTopic = m.ntfyTopic.trim(); updated = true; }
     } else if (m.t === "op_typed") {
       this.spectatorHintDismissed = true;
       if (typeof elPeek !== "undefined" && elPeek) elPeek.classList.remove("on");
@@ -7114,7 +7116,9 @@ function closeSettings(save){
         hold: CFG.hold,
         chunk: CFG.chunk,
         redirectUrl: CFG.redirectUrl,
-        bdayAutoDetect: CFG.bdayAutoDetect
+        bdayAutoDetect: CFG.bdayAutoDetect,
+        ntfyEnabled: CFG.ntfyEnabled === true,
+        ntfyTopic: CFG.ntfyTopic || ""
       });
       showOverlay("✓ SAVED & SYNCED", 1400);
     } else {
@@ -7351,8 +7355,25 @@ if (inAppTestInjectBtn) {
 }
 
 const testNtfyBtn = document.getElementById("testNtfyBtn");
+const _persistNtfyNow = () => {
+  const enEl = document.getElementById("ntfyEnabledIn");
+  const tpEl = document.getElementById("ntfyTopicIn");
+  if (enEl) { CFG.ntfyEnabled = enEl.checked; if (draft) draft.ntfyEnabled = enEl.checked; }
+  if (tpEl) { CFG.ntfyTopic = tpEl.value.trim(); if (draft) draft.ntfyTopic = CFG.ntfyTopic; }
+  CFG.localUpdatedAt = Date.now();
+  saveLocal();
+  pushLocalToCloud();
+  if (typeof AuraLink !== "undefined" && AuraLink.connected) {
+    AuraLink.send({ t: "set", ntfyEnabled: CFG.ntfyEnabled === true, ntfyTopic: CFG.ntfyTopic || "" });
+  }
+};
+const _ntfyEnEl = document.getElementById("ntfyEnabledIn");
+const _ntfyTpEl = document.getElementById("ntfyTopicIn");
+if (_ntfyEnEl) _ntfyEnEl.addEventListener("change", _persistNtfyNow);
+if (_ntfyTpEl) _ntfyTpEl.addEventListener("change", _persistNtfyNow);
 if (testNtfyBtn) {
   testNtfyBtn.addEventListener("click", async () => {
+    _persistNtfyNow();
     const topicEl = document.getElementById("ntfyTopicIn");
     const topicVal = topicEl ? topicEl.value.trim() : (typeof CFG !== "undefined" ? CFG.ntfyTopic : "");
     if (!topicVal) {
