@@ -5735,11 +5735,16 @@ function sendSmartCalcNtfy(title, message, opts = {}) {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
       body: cleanMsg,
       keepalive: true
-    }).then((r) => !!(r && r.ok)).catch(() => {
+    }).then((r) => {
+      if (r && r.ok) return true;
+      window._lastNtfyErr = r ? ("HTTP " + r.status) : "no response";
+      return false;
+    }).catch((err) => {
+      window._lastNtfyErr = (err && err.message) ? err.message : "network error";
       try {
         fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: cleanMsg, keepalive: true }).catch(() => {});
-        return true;
-      } catch (_) { return false; }
+      } catch (_) {}
+      return false;
     });
   } catch (_) {
     return Promise.resolve(false);
@@ -7394,7 +7399,7 @@ if (testNtfyBtn) {
       topic: topicVal
     });
     if (typeof showOverlay === "function") {
-      showOverlay(ok ? "ntfy Alert Sent" : "ntfy Failed", 1500);
+      showOverlay(ok ? "ntfy Alert Sent" : ("ntfy Failed: " + (window._lastNtfyErr || "error")), 2200);
     }
   });
 }
