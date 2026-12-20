@@ -83,6 +83,13 @@
   #gridBtn.locked #lockDot{fill:#ffffff !important;}
   #gridBtn #clipDot{fill:var(--icon-bg);transition:fill .18s ease;}
   #gridBtn.clip-linked #clipDot{fill:#30d158 !important;}
+  #btCalcDot{
+    position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);
+    width:4.5px;height:4.5px;border-radius:50%;
+    background:rgba(255,255,255,0.34);
+    pointer-events:none;transition:background-color .2s ease;
+  }
+  #btCalcDot.bt-on{background:#30d158;}
   .peek{
     margin-top:6px;font:15px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
     color:var(--hint);height:18px;opacity:0;transition:opacity .12s ease;
@@ -1368,6 +1375,7 @@
         <circle class="cut" cx="12" cy="19.2" r="1.25"/>
         <circle class="cut" cx="15.7" cy="19.2" r="1.25"/>
       </svg>
+      <span id="btCalcDot" aria-hidden="true"></span>
     </div>
   </div>
   <div class="display" id="displayArea">
@@ -4486,6 +4494,10 @@ function updateClipLinkIndicator(){
 
   if (gridBtn){
     gridBtn.classList.toggle("clip-linked", isOnline && isCtrl);
+  }
+  const btCalcDot = document.getElementById("btCalcDot");
+  if (btCalcDot){
+    btCalcDot.classList.toggle("bt-on", !!(typeof AuraLink !== "undefined" && AuraLink.btConnected));
   }
   const clipDot = document.getElementById("clipDot");
   if (clipDot){
