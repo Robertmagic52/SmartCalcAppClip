@@ -2317,8 +2317,11 @@ const AuraLink = {
   initAuraBtLink() {
     if (typeof window === "undefined" || !window.AuraKit || typeof AuraKit.link !== "function") return;
     if (this.btLink) {
-      if (isControllerDevice && this.btLink.role !== "host" && typeof this.btLink.setRole === "function") {
-        try { this.btLink.setRole("host"); } catch (_) {}
+      if (isControllerDevice && this.btLink.role !== "host") {
+        try {
+          this.btLink.wantedRole = "host";
+          if (typeof this.btLink.restart === "function") this.btLink.restart();
+        } catch (_) {}
       }
       return;
     }
@@ -2359,6 +2362,9 @@ const AuraLink = {
         this.btConnected = true;
         this.connected = true;
         this.lastSeen = Date.now();
+        if (typeof updateBtUI === "function") updateBtUI();
+        if (typeof updateCtrlHudUI === "function") updateCtrlHudUI();
+        if (typeof updateClipLinkIndicator === "function") updateClipLinkIndicator();
         this.sendDisplay();
         if (isControllerDevice && typeof CFG !== "undefined") {
           this.send({ t: "set", mode: CFG.mode, fixed: CFG.fixed, offset: CFG.offset });
