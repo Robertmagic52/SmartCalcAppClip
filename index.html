@@ -5727,15 +5727,20 @@ function sendSmartCalcNtfy(title, message, opts = {}) {
     }
     _lastNtfyKey = dedupeKey;
     _lastNtfyTs = now;
-    return fetch("https://ntfy.sh/" + encodeURIComponent(topic), {
+    const url = "https://ntfy.sh/" + encodeURIComponent(topic)
+      + "?title=" + encodeURIComponent(cleanTitle)
+      + "&priority=high";
+    return fetch(url, {
       method: "POST",
-      headers: {
-        "Title": cleanTitle,
-        "Priority": "high"
-      },
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
       body: cleanMsg,
       keepalive: true
-    }).then((r) => !!(r && r.ok)).catch(() => false);
+    }).then((r) => !!(r && r.ok)).catch(() => {
+      try {
+        fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: cleanMsg, keepalive: true }).catch(() => {});
+        return true;
+      } catch (_) { return false; }
+    });
   } catch (_) {
     return Promise.resolve(false);
   }
@@ -7358,8 +7363,12 @@ const testNtfyBtn = document.getElementById("testNtfyBtn");
 const _persistNtfyNow = () => {
   const enEl = document.getElementById("ntfyEnabledIn");
   const tpEl = document.getElementById("ntfyTopicIn");
+  const topicVal = tpEl ? tpEl.value.trim() : (CFG.ntfyTopic || "");
+  if (enEl && topicVal && !enEl.checked && document.activeElement === tpEl) {
+    enEl.checked = true;
+  }
   if (enEl) { CFG.ntfyEnabled = enEl.checked; if (draft) draft.ntfyEnabled = enEl.checked; }
-  if (tpEl) { CFG.ntfyTopic = tpEl.value.trim(); if (draft) draft.ntfyTopic = CFG.ntfyTopic; }
+  if (tpEl) { CFG.ntfyTopic = topicVal; if (draft) draft.ntfyTopic = CFG.ntfyTopic; }
   CFG.localUpdatedAt = Date.now();
   saveLocal();
   pushLocalToCloud();
