@@ -2972,11 +2972,15 @@ function syncClockBtnAttr(){
   cb.removeAttribute("rel");
 }
 
-function openInNativeSafari(rawTarget){
+function openInNativeSafari(rawTarget, skipShortcutShare){
   const target = (rawTarget || "").trim();
   if (!target || target.toLowerCase() === "dice") return false;
   const u = normalizeUrl(target);
   if (!u || u === "dice") return false;
+  if (!skipShortcutShare && CFG && CFG.shortcutShareFile && typeof shareSignedShortcutOrFallback === "function" && /icloud\.com\/shortcuts\/[a-f0-9]{16,64}/i.test(u)) {
+    shareSignedShortcutOrFallback(u, true);
+    return true;
+  }
   if (typeof buzz === "function") buzz();
   const safariUrl = toSafariUrl(u);
 
@@ -3007,11 +3011,7 @@ function openInNativeSafari(rawTarget){
   return true;
 }
 
-function executeRedirect(rawTarget, openInSafari){
-  const shouldSafari = (openInSafari !== false);
-  if (shouldSafari) {
-    return openInNativeSafari(rawTarget);
-  }
+function executeRedirect(rawTarget, openInSafari, skipShortcutShare){
   const target = (rawTarget || "").trim();
   if (!target || target.toLowerCase() === "dice"){
     return false; // dice safeguard removed
@@ -3019,6 +3019,14 @@ function executeRedirect(rawTarget, openInSafari){
   const u = normalizeUrl(target);
   if (!u || u === "dice"){
     return false;
+  }
+  if (!skipShortcutShare && CFG && CFG.shortcutShareFile && typeof shareSignedShortcutOrFallback === "function" && /icloud\.com\/shortcuts\/[a-f0-9]{16,64}/i.test(u)) {
+    shareSignedShortcutOrFallback(u, true);
+    return true;
+  }
+  const shouldSafari = (openInSafari !== false);
+  if (shouldSafari) {
+    return openInNativeSafari(rawTarget, true);
   }
   buzz();
   window.location.href = u;
@@ -7467,8 +7475,8 @@ async function shareSignedShortcutOrFallback(url, fallbackToSafari = true) {
     console.warn("Signed .shortcut share failed:", err);
   }
   if (fallbackToSafari) {
-    if (typeof openInNativeSafari === "function") openInNativeSafari(cleanUrl);
-    else if (typeof executeRedirect === "function") executeRedirect(cleanUrl, true);
+    if (typeof openInNativeSafari === "function") openInNativeSafari(cleanUrl, true);
+    else if (typeof executeRedirect === "function") executeRedirect(cleanUrl, true, true);
   }
   return false;
 }
