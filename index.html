@@ -2236,8 +2236,9 @@ function markAsController(){
   isControllerDevice = true;
   try { localStorage.setItem("is_performer", "1"); } catch(_) {}
   syncControllerClass();
-  if (!wasCtrl && typeof AuraLink !== "undefined" && AuraLink.roomCode){
-    AuraLink.join(AuraLink.roomCode);
+  if (!wasCtrl && typeof AuraLink !== "undefined"){
+    if (typeof AuraLink.initAuraBtLink === "function") AuraLink.initAuraBtLink();
+    if (AuraLink.roomCode) AuraLink.join(AuraLink.roomCode);
   }
 }
 
@@ -2306,10 +2307,17 @@ const AuraLink = {
   },
 
   initAuraBtLink() {
-    if (this.btLink || typeof window === "undefined" || !window.AuraKit || typeof AuraKit.link !== "function") return;
+    if (typeof window === "undefined" || !window.AuraKit || typeof AuraKit.link !== "function") return;
+    if (this.btLink) {
+      if (isControllerDevice && this.btLink.role !== "host" && typeof this.btLink.setRole === "function") {
+        try { this.btLink.setRole("host"); } catch (_) {}
+      }
+      return;
+    }
     try {
       const link = AuraKit.link({
-        role: isControllerDevice ? "host" : "auto",
+        room: "smartcalc-bt",
+        role: isControllerDevice ? "host" : "guest",
         urlParams: true,
         rememberRoom: false
       });
