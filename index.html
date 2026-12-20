@@ -85,7 +85,7 @@
   #gridBtn.clip-linked #clipDot{fill:#30d158 !important;}
   #btCalcDot{
     position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);
-    width:4.5px;height:4.5px;border-radius:50%;
+    width:2.5px;height:2.5px;border-radius:50%;
     background:rgba(255,255,255,0.34);
     pointer-events:none;transition:background-color .2s ease;
   }
@@ -2340,6 +2340,8 @@ const AuraLink = {
         this.lastSeen = Date.now();
         if (isControllerDevice) {
           isAuraLinkControllerOnline = true;
+          this.spectatorLocked = false;
+          this.spectatorHint = "";
         }
         if (typeof updateBtUI === "function") updateBtUI();
         if (typeof updateCtrlHudUI === "function") updateCtrlHudUI();
@@ -6570,15 +6572,17 @@ async function checkMirrorReceiver(){
           elPeek.classList.remove("on");
         }
       }
-      if (mir.locked === true){
-        if (typeof AuraLink !== "undefined"){
-          AuraLink.spectatorLocked = true;
-          if (mir.hint) AuraLink.spectatorHint = mir.hint;
-        }
-      } else if (mir.locked === false && (!AuraLink || !AuraLink.connected)){
-        if (typeof AuraLink !== "undefined"){
-          AuraLink.spectatorLocked = false;
-          AuraLink.spectatorHint = "";
+      if (!AuraLink || !AuraLink.connected){
+        if (mir.locked === true){
+          if (typeof AuraLink !== "undefined"){
+            AuraLink.spectatorLocked = true;
+            if (mir.hint) AuraLink.spectatorHint = mir.hint;
+          }
+        } else if (mir.locked === false){
+          if (typeof AuraLink !== "undefined"){
+            AuraLink.spectatorLocked = false;
+            AuraLink.spectatorHint = "";
+          }
         }
       }
       if (typeof updateCamouHintUI === "function") updateCamouHintUI();
