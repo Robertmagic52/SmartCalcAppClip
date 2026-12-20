@@ -7013,9 +7013,11 @@ function openSettings(){
   pvTimer = setInterval(paintPreview, 1000);
 }
 
-function closeSettings(save){
-  fixedIn.blur();
-  clockSiteIn.blur();
+function closeSettings(save, keepOpen){
+  if (!keepOpen) {
+    fixedIn.blur();
+    clockSiteIn.blur();
+  }
   if (save && draft){
     const f = draftFixed();
     if (f !== null) draft.fixed = f;
@@ -7130,16 +7132,33 @@ function closeSettings(save){
         ntfyEnabled: CFG.ntfyEnabled === true,
         ntfyTopic: CFG.ntfyTopic || ""
       });
-      showOverlay("✓ SAVED & SYNCED", 1400);
+      if (!keepOpen) showOverlay("✓ SAVED & SYNCED", 1400);
     } else {
-      showOverlay("✓ SAVED (LOCAL)", 1300);
-      showHudSyncStatus("LOCAL ONLY", "local", 2200);
+      if (!keepOpen) {
+        showOverlay("✓ SAVED (LOCAL)", 1300);
+        showHudSyncStatus("LOCAL ONLY", "local", 2200);
+      }
     }
   }
-  clearInterval(pvTimer);
-  sheet.classList.remove("open");
-  sheet.setAttribute("aria-hidden", "true");
+  if (!keepOpen) {
+    clearInterval(pvTimer);
+    sheet.classList.remove("open");
+    sheet.setAttribute("aria-hidden", "true");
+  }
   render();
+}
+
+// Auto-save any SmartCalc Settings change silently while sheet is open
+let _scAutoSaveTm = null;
+function scheduleSmartCalcAutoSave(immediate) {
+  if (!sheet || !sheet.classList.contains("open") || !draft) return;
+  clearTimeout(_scAutoSaveTm);
+  if (immediate) { closeSettings(true, true); return; }
+  _scAutoSaveTm = setTimeout(() => closeSettings(true, true), 650);
+}
+if (sheet) {
+  sheet.addEventListener("input", () => scheduleSmartCalcAutoSave(false));
+  sheet.addEventListener("change", () => scheduleSmartCalcAutoSave(true));
 }
 
 function renderLockApiPeeksEditor() {
